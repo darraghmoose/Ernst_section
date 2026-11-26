@@ -47,13 +47,11 @@ def find_best_fit_parameters(h_values, omega_values, data, data_err):
 
     return chi2_array, min_chi2, best_H, best_omega
 
-def plot_residuals(data, model):
-
+def plot_residuals(data, data_err, model):
     residuals = data - model
-
-    
-
-    return None
+    x_axis = np.arange(0,len(residuals))
+    fig = plt.errorbar(x_axis, residuals, yerr=data_err, fmt='ko')
+    return fig
 
 #read data from file & generate data points to compare model against
 data = ascii.read('SNIafull.dat')
@@ -89,4 +87,9 @@ redshift_array = np.linspace(0, 0.85, 200)
 best_model = lambdaCDM_distance(redshift_array, H_best, omega_best)
 plt.errorbar(redshift, d, yerr=d_err, fmt='ko')
 plt.plot(redshift_array, best_model)
+
+
+plt.figure(3)
+residuals = lambdaCDM_distance(redshift, H_best, omega_best) - d
+plt.errorbar(np.arange(0, len(residuals)), residuals, yerr=d_err, fmt='ko')
 plt.show()
