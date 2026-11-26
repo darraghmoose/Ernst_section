@@ -2,15 +2,10 @@ import numpy as np
 import matplotlib.pyplot as plt
 import astropy.io.ascii as ascii 
 from astropy.cosmology import FlatLambdaCDM 
-import scipy
-
-#define function to accept redshift, H0 and Omega and returns distance
 
 def calculate_distance(z, H, Omega0):
-    #initialise the cosmology
-    cosmo = FlatLambdaCDM(H, Omega0)
+    cosmo = FlatLambdaCDM(H, Omega0)    #initialise the cosmology
     d = cosmo.luminosity_distance(z)
-
     return d
 
 z_range = np.linspace(0, 2, 100)

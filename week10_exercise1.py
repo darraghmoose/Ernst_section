@@ -84,8 +84,6 @@ def calculate_H_unweighted(z, m, m_err):
     plt.errorbar(velocity, residuals, yerr=d_err, fmt='ko')
     plt.show()
 
-
-
 def calculate_H_weighted(z, m, m_err):
     c = 299792  #Km/s
     velocity = c * z  #supernova velocity in Km/s 
