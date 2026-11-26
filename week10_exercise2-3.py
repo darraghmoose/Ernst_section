@@ -2,6 +2,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 import astropy.io.ascii as ascii 
 from astropy.cosmology import FlatLambdaCDM 
+import scipy
 
 #constants
 c = 299792.458 #Km/s
@@ -96,7 +97,7 @@ plt.plot(H_guess, chi_values["Mass Dominated"], label='Mass Dominated')
 plt.xlabel(r'$H_0$ [Km/s/MPc]')
 plt.ylabel(r"$\chi^2$")
 plt.legend()
-plt.show()
+#plt.show()
 
 """
 Results:
@@ -108,5 +109,18 @@ Mass dominated  Chi2=30.6
 -------------------------
 
 Based on the Min chi2 value the massless universe model is the best fit to the data
-
 """
+prob = scipy.stats.chi2.cdf(x=np.linspace(0, 10, 100), df=1)
+plt.figure(2)
+plt.plot(np.linspace(0, 10, 100), prob)
+plt.show()
+
+
+#Example for how to calculate the distance for a given z, H0 and Omega0
+H0=72. #km/s/MPc
+Omega0=1.0 #Matter dominated universe
+z_trial=0.35 #z for this demonstration
+cosmo=FlatLambdaCDM(H0,Omega0) #Initialise the cosmology with the
+print("------------------------------")
+print(cosmo.luminosity_distance(0.35)) #Print the distance including units.
+print(cosmo.luminosity_distance(0.35).value) #Print the distance excluding units.
