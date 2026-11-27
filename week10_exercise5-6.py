@@ -26,26 +26,27 @@ def lambdaCDM_distance(z, H, Omega0):
 def chi_square(data_point, uncertainty, fit):
     return np.sum(np.square((data_point - fit))/ np.square(uncertainty))
 
-def gen_chi2_array(h_values, omega_values, data, data_err):
+def gen_chi2_array(z, h_values, omega_values, data, data_err):
     chi2 = np.zeros((len(h_values),len(omega_values))) #initialised array to store data
 
     for H_value in range(len(h_values)):    #iterate over rows
         for omega_value in range(len(omega_values)):    #iterate over columns
-            model_d = lambdaCDM_distance(redshift, h_values[H_value], omega_values[omega_value]) #d given by lambdaCDM model
+            model_d = lambdaCDM_distance(z, h_values[H_value], omega_values[omega_value]) #d given by lambdaCDM model
             chi2[H_value][omega_value] = chi_square(data, data_err, model_d)    #calculate & save chi2 value compared to actual values
 
     return chi2
 
-def find_best_fit_parameters(h_values, omega_values, data, data_err):
+def find_best_fit_parameters(z, h_values, omega_values, data, data_err):
     #generate chi2 array
-    chi2_array = gen_chi2_array(h_values, omega_values, data, data_err)
+    chi2_array = gen_chi2_array(z, h_values, omega_values, data, data_err)
 
     min_chi2_index = np.argmin(chi2_array)
-    min_chi2 = chi2_array.flatten()[min_chi2_index] #argmin gives 5,789 as min index
-    best_H = H[min_chi2_index//len(H)]
-    best_omega = omega[min_chi2_index%len(omega)]
+    min_chi2 = chi2_array.flatten()[min_chi2_index] 
+    best_H = h_values[min_chi2_index//len(omega_values)]
+    best_omega = omega_values[min_chi2_index%len(omega_values)]
 
     return chi2_array, min_chi2, best_H, best_omega
+
 
 def plot_residuals(data, data_err, model):
     residuals = data - model
@@ -62,13 +63,20 @@ H=np.linspace(74-20, 74+20, 76)
 omega=np.linspace(0, 1.0, 76)
 
 #find optimal chi2 values
-chi2_results, chi2_best, H_best, omega_best = find_best_fit_parameters(H, omega, d, d_err)
+chi2_results, chi2_best, H_best, omega_best = find_best_fit_parameters(redshift, H, omega, d, d_err)
 min_chi2 = np.min(chi2_results)
 
 #display best fit
 print(f'Min chi2: {chi2_best:.2f}')
 print(f'H = \t  {H_best:.2f} [Km/s/MPc]')
 print(f'Omega =   {omega_best:.2f}')
+
+#find uncertainty in H and omega
+
+
+
+
+
 
 #plot colour map 
 plt.figure(1)
