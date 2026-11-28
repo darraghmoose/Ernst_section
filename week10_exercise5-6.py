@@ -36,23 +36,34 @@ def gen_chi2_array(z, h_values, omega_values, data, data_err):
 
     return chi2
 
-def find_best_fit_parameters(z, h_values, omega_values, data, data_err):
+def find_best_fit_parameters(z, h_range, omega_range, data, data_err):
     #generate chi2 array
-    chi2_array = gen_chi2_array(z, h_values, omega_values, data, data_err)
+    chi2_array = gen_chi2_array(z, h_range, omega_range, data, data_err)
 
+    #find best fit regions
     min_chi2_index = np.argmin(chi2_array)
     min_chi2 = chi2_array.flatten()[min_chi2_index] 
-    best_H = h_values[min_chi2_index//len(omega_values)]
-    best_omega = omega_values[min_chi2_index%len(omega_values)]
+    best_H = h_range[min_chi2_index//len(omega_range)]
+    best_omega = omega_range[min_chi2_index%len(omega_range)]
 
     return chi2_array, min_chi2, best_H, best_omega
 
 
-def plot_residuals(data, data_err, model):
-    residuals = data - model
-    x_axis = np.arange(0,len(residuals))
-    fig = plt.errorbar(x_axis, residuals, yerr=data_err, fmt='ko')
-    return fig
+def find_uncertainties(chi2_array, min_chi2, h_values, omega_values, delta_chi2):
+    mask = (chi2_array <= min_chi2 + delta_chi2)
+
+    #find acceptable H
+    rows_inside = mask.any(axis=1)
+    h_inside = h_values[rows_inside]
+    h_min, h_max = h_inside.min(), h_inside.max()
+
+    #find acceptable omega
+    columns_inside = mask.any(axis=0)
+    omega_inside = omega_values[columns_inside]
+    omega_min, omega_max = omega_inside.min(), omega_inside.max()
+
+    return h_min, h_max, omega_min, omega_max
+
 
 #read data from file & generate data points to compare model against
 data = ascii.read('SNIafull.dat')
@@ -66,38 +77,36 @@ omega=np.linspace(0, 1.0, 76)
 chi2_results, chi2_best, H_best, omega_best = find_best_fit_parameters(redshift, H, omega, d, d_err)
 min_chi2 = np.min(chi2_results)
 
-#display best fit
-print(f'Min chi2: {chi2_best:.2f}')
-print(f'H = \t  {H_best:.2f} [Km/s/MPc]')
-print(f'Omega =   {omega_best:.2f}')
-
-#find uncertainty in H and omega
-
-
-
-
+#display uncertainties
+accuracies = [2.30, 6.17, 11.8]
+for i in range(len(accuracies)):
+    H_low, H_high, omega_low, omega_high = find_uncertainties(chi2_results, chi2_best, H, omega, accuracies[i])
+    print(f'{i+1}\u03c3')
+    print(f'H = {H_best:.2f} +{(H_high-H_best):.2f} / -{(H_best-H_low):.2f}')
+    print(f'Omega = {omega_best:.2f} +{(omega_high-omega_best):.2f} / -{(omega_best-omega_low):.2f}')
 
 
 #plot colour map 
-plt.figure(1)
+fig1, ax1 = plt.subplots() 
 cmap = plt.get_cmap('viridis').copy()   #type: ignore
 cmap.set_over('white')  
-plt.pcolormesh(omega, H, chi2_results, vmax=85, vmin=20, cmap=cmap)
-plt.colorbar()
-plt.contour(omega, H, chi2_results, [min_chi2+2.3, min_chi2+6.17, min_chi2+11.8])
-plt.title(r"$\chi^2$")
-plt.ylabel(r'$H_0$ [Km/s/MPc]')
-plt.xlabel(r"$\Omega_0$")
-plt.savefig("images/week10_ex5.pdf")
+mesh = ax1.pcolormesh(omega, H, chi2_results, vmax=85, vmin=20, cmap=cmap)
+fig1.colorbar(mesh, ax=ax1)
+ax1.contour(omega, H, chi2_results, [min_chi2+2.3, min_chi2+6.17, min_chi2+11.8])
+ax1.set_title(r"$\chi^2$")
+ax1.set_ylabel(r'$H_0$ [Km/s/MPc]')
+ax1.set_xlabel(r"$\Omega_0$")
+# fig1.savefig("images/week10_ex5.pdf")
 
-plt.figure(2)
+#Plot data against best fit model
+fig2, ax2 = plt.subplots() 
 redshift_array = np.linspace(0, 0.85, 200)
 best_model = lambdaCDM_distance(redshift_array, H_best, omega_best)
-plt.errorbar(redshift, d, yerr=d_err, fmt='ko')
-plt.plot(redshift_array, best_model)
+ax2.errorbar(redshift, d, yerr=d_err, fmt='ko')
+ax2.plot(redshift_array, best_model)
 
-
-plt.figure(3)
-residuals = lambdaCDM_distance(redshift, H_best, omega_best) - d
-plt.errorbar(np.arange(0, len(residuals)), residuals, yerr=d_err, fmt='ko')
+#plot residuals
+fig3, ax3 = plt.subplots() 
+residuals =  d - lambdaCDM_distance(redshift, H_best, omega_best)
+ax3.errorbar(redshift, residuals, yerr=d_err, fmt='ko')
 plt.show()
