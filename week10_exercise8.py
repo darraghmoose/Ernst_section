@@ -35,7 +35,7 @@ def lambdaCDM_distance(z, H, Omega0):
 def chi_square(data_point, uncertainty, fit):
     return np.sum(np.square((data_point - fit))/ np.square(uncertainty))
 
-def gen_chi2_array(z, h_values, omega_values, data, data_err):
+def gen_chi2_array(z, h_values, omega_values, data, data_err):  #could rewrite to take in model and arbitrary parameters, not just h and omega?
     chi2 = np.zeros((len(h_values),len(omega_values))) #initialised array to store data
 
     for H_value in range(len(h_values)):    #iterate over rows
@@ -73,68 +73,30 @@ def find_uncertainties(chi2_array, min_chi2, h_values, omega_values, delta_chi2)
 
     return h_min, h_max, omega_min, omega_max
 
-# def normalise_chi_red():
-
-
-#     return norm_chi_array
-
 def fit_1_param(model, z, d, d_err, H_array):
     chi2_list = []
     for H_value in H_array:
         chi2_list.append(chi_square(d, d_err, model(z, H_value)))
     chi2_array = np.array(chi2_list)
     min_chi_index = np.argmin(chi2_array)
-
-    #adjust each d_err st it give reduced chi2 =1. Only care about H_best
-    #want chi_square(d, new_d_err, model(z, H_best)) / len(d)-1 = 1
-
-    
-
     inside = H_array[chi2_array <= chi2_array[min_chi_index] + 1]   #values within 1 sigma for 1 parameter
 
     return chi2_array, chi2_array[min_chi_index], H_array[min_chi_index], np.min(inside), np.max(inside)
 
 def fit_2_param(z, d, d_err, H_array, omega_array):
-    chi2_grid, chi2_best, H_best, omega_best = find_best_fit_parameters(z, H_array, omega_array, d, d_err)
-    nu = len(d) -2
+    #generate chi2 array
+    chi2_array = gen_chi2_array(z, H_array, omega_array, d, d_err)
+
+    #find best fit arguements
+    min_chi2_index = np.argmin(chi2_array)
+    chi2_best = chi2_array.flatten()[min_chi2_index] 
+    H_best = H_array[min_chi2_index//len(omega_array)]
+    omega_best = omega_array[min_chi2_index%len(omega_array)]
+
     #get uncertainties
-    H_low, H_high, omega_low, omega_high = find_uncertainties(chi2_grid, chi2_best, H_array, omega_array, 1.0)
-    print(f'LambdaCDM \nH = {H_best:.2f} (+{H_high-H_best:.2f} / -{H_best-H_low:.2f})')
-    print(f'Omega = {omega_best:.2f} (+{omega_high-omega_best:.2f} / -{omega_best-omega_low:.2f})')
-    print(f'Min Chi2: \t{chi2_best:.3f} \nReduced Chi2: \t{chi2_best/nu:.3f}\n')
+    H_low, H_high, omega_low, omega_high = find_uncertainties(chi2_array, chi2_best, H_array, omega_array, 2.3) #1.0 or 2.3?
 
-    #plots here
-    """
-    fig1, ax1 = plt.subplots() 
-    cmap = plt.get_cmap('viridis').copy()   #type: ignore
-    cmap.set_over('white')  
-    mesh = ax1.pcolormesh(omega_array, H_array, chi2_grid, vmax=85, vmin=20, cmap=cmap)
-    fig1.colorbar(mesh, ax=ax1) #type: ignore
-    ax1.contour(omega_array, H_array, chi2_grid, [chi2_best+2.3, chi2_best+6.17, chi2_best+11.8])
-    ax1.set_title("chi^2")
-    ax1.set_ylabel(r'$H_0$ [Km/s/MPc]')
-    ax1.set_xlabel("Omega_0")
-    fig1.savefig("images/week10_ex5.pdf")
-
-    #Model fit to data
-    fig2, ax2 = plt.subplots() 
-    redshift_array = np.linspace(0, 0.1, 200)
-    best_model = lambdaCDM_distance(redshift_array, H_best, omega_best)
-    ax2.errorbar(redshift, d, yerr=d_err, fmt='ko')
-    ax2.set_xlabel("Redshift")
-    ax2.set_ylabel("Distance [Mpc]")
-    ax2.plot(redshift_array, best_model)
-
-    #residuals 
-    fig3, ax3 = plt.subplots() 
-    residuals =  d - lambdaCDM_distance(redshift, H_best, omega_best)
-    ax3.errorbar(redshift, residuals, yerr=d_err, fmt='ko')
-    ax3.set_xlabel("Redshift")
-    ax3.set_ylabel("Residual distance [Mpc]")
-    plt.show()
-    """
-    return None
-
+    return chi2_array, chi2_best, H_best, H_low, H_high, omega_best, omega_low, omega_high
 
 def fit_models(z, d, d_err):
     #iterate through models with one parameter
@@ -147,47 +109,64 @@ def fit_models(z, d, d_err):
 
     for name, fit in models.items():
         chi2, min_chi2, H_best, H_low, H_high = fit_1_param(fit, z, d, d_err, H_array)
-        #calculate nu for reduced chi2
-        nu = len(d) -1
+        nu = len(d) -1 #calculate nu for reduced chi2
         #print results at 1 sigma error
         print(f'{name} \nH:\t\t{H_best:.2f} (+{H_high-H_best:.2f} / -{H_best-H_low:.2f})')
         print(f'Min Chi2: \t{min_chi2:.3f} \nReduced Chi2: \t{min_chi2/nu:.3f}\n')
 
-
-        
-        new_d_err = d_err/(min_chi2/nu) #rerun chi2 on new model. min chi2 should = 1
-
-
-
+        #sccale uncertinaties so num chi2=1
+        new_d_err = d_err*np.sqrt(min_chi2/nu) 
         chi2_norm, min_chi2_norm, H_best_norm, H_low_norm, H_high_norm = fit_1_param(fit, z, d, new_d_err, H_array)
         #display results for new normalised array
         print(f'{name} - Normalised \nH:\t\t{H_best_norm:.2f} (+{H_high_norm-H_best_norm:.2f} / -{H_best_norm-H_low_norm:.2f})')
         print(f'Min Chi2: \t{min_chi2_norm:.3f} \nReduced Chi2: \t{min_chi2_norm/nu:.3f}\n')
 
-        """
-        fig1, ax1 = plt.subplots() 
+        
+        fig, ax = plt.subplots() 
         redshift_array = np.linspace(0, 1.0, 200)
         best_model = fit(redshift_array, H_best)
-        ax1.errorbar(redshift, d, yerr=new_d_err, fmt='ko')
-        ax1.set_xlabel("Redshift")
-        ax1.set_ylabel("Distance [Mpc]")
-        ax1.plot(redshift_array, best_model)
-        plt.show()
-        """
+        ax.errorbar(redshift, d, yerr=new_d_err, fmt='ko')
+        ax.set_title(f"Adjusted errorbars for {name.lower()} model")
+        ax.set_xlabel("Redshift")
+        ax.set_ylabel("Distance [Mpc]")
+        ax.plot(redshift_array, best_model)
+        #plt.show()
+
+        
     #model with 2 parameters
     omega_array = np.linspace(0, 1, 100)
-    fit_2_param(z, d, d_err, H_array, omega_array)
+    chi2, min_chi2, H_best, H_low, H_high, omega_best, omega_low, omega_high = fit_2_param(z, d, d_err, H_array, omega_array)
+    nu = len(d) -2 #calculate nu for reduced chi2   
 
+    #print results
+    print(f'LambdaCDM \nH:\t\t{H_best:.2f} (+{H_high-H_best:.2f} / -{H_best-H_low:.2f})')
+    print(f'Omega:\t\t{omega_best:.2f}  (+{omega_high-omega_best:.2f} / -{omega_best-omega_low:.2f})')
+    print(f'Min Chi2: \t{min_chi2:.2f} \nReduced Chi2: \t{min_chi2/nu:.2f}\n')
 
+    #sccale uncertinaties so num chi2=1
+    new_d_err = d_err*np.sqrt(min_chi2/nu) 
+    chi2_norm, min_chi2_norm, H_best_norm, H_low_norm, H_high_norm, omega_best_norm, omega_low_norm, omega_high_norm = fit_2_param(z, d, new_d_err, H_array, omega_array)
+    nu = len(d) -2 #calculate nu for reduced chi2   
+
+    #print  modified results
+    print(f'LambdaCDM - Normalised\nH:\t\t{H_best_norm:.2f} (+{H_high_norm-H_best_norm:.2f} / -{H_best_norm-H_low_norm:.2f})')
+    print(f'Omega:\t\t{omega_best_norm:.2f}  (+{omega_high_norm-omega_best_norm:.2f} / -{omega_best_norm-omega_low_norm:.2f})')
+    print(f'Min Chi2: \t{min_chi2_norm:.2f} \nReduced Chi2: \t{min_chi2_norm/nu:.2f}\n')
+
+    #display plot of fit
+    fig, ax = plt.subplots() 
+    redshift_array = np.linspace(0, 1.0, 200)
+    best_model = lambdaCDM_distance(redshift_array, H_best, omega_best)
+    ax.errorbar(redshift, d, yerr=new_d_err, fmt='ko')
+    ax.set_title(f"Adjusted errorbars for LambdaCDM model")
+    ax.set_xlabel("Redshift")
+    ax.set_ylabel("Distance [Mpc]")
+    ax.plot(redshift_array, best_model)
+    plt.show()
+    
 #read data from file & generate data points to compare model against
 data = ascii.read('SNIafull.dat')
 redshift, d, d_err = import_data(data)
-
-# #isolate redshifts <0.1
-# low_redshift_mask = (redshift < 0.1)
-# redshift = redshift[low_redshift_mask]
-# d = d[low_redshift_mask]
-# d_err = d_err[low_redshift_mask]
 
 #calculate best fits for each model
 fit_models(redshift, d, d_err)
