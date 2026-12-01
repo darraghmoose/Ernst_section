@@ -2,7 +2,6 @@ import numpy as np
 import matplotlib.pyplot as plt
 import astropy.io.ascii as ascii 
 from astropy.cosmology import FlatLambdaCDM 
-import scipy
 
 #global constants
 c = 299792.458 #Km/s
@@ -112,14 +111,14 @@ def fit_models(z, d, d_err):
         nu = len(d) -1 #calculate nu for reduced chi2
         #print results at 1 sigma error
         print(f'{name} \nH:\t\t{H_best:.2f} (+{H_high-H_best:.2f} / -{H_best-H_low:.2f})')
-        print(f'Min Chi2: \t{min_chi2:.3f} \nReduced Chi2: \t{min_chi2/nu:.3f}\n')
+        print(f'Min Chi2: \t{min_chi2:.2f} \nReduced Chi2: \t{min_chi2/nu:.2f}\n')
 
         #sccale uncertinaties so num chi2=1
         new_d_err = d_err*np.sqrt(min_chi2/nu) 
         chi2_norm, min_chi2_norm, H_best_norm, H_low_norm, H_high_norm = fit_1_param(fit, z, d, new_d_err, H_array)
         #display results for new normalised array
         print(f'{name} - Normalised \nH:\t\t{H_best_norm:.2f} (+{H_high_norm-H_best_norm:.2f} / -{H_best_norm-H_low_norm:.2f})')
-        print(f'Min Chi2: \t{min_chi2_norm:.3f} \nReduced Chi2: \t{min_chi2_norm/nu:.3f}\n')
+        print(f'Min Chi2: \t{min_chi2_norm:.2f} \nReduced Chi2: \t{min_chi2_norm/nu:.2f}\n')
 
         
         fig, ax = plt.subplots() 

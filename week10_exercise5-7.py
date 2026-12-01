@@ -2,7 +2,6 @@ import numpy as np
 import matplotlib.pyplot as plt
 import astropy.io.ascii as ascii 
 from astropy.cosmology import FlatLambdaCDM 
-import scipy
 
 #global constants
 c = 299792.458 #Km/s
@@ -58,7 +57,6 @@ def find_best_fit_parameters(z, h_range, omega_range, data, data_err):
 
     return chi2_array, min_chi2, best_H, best_omega
 
-
 def find_uncertainties(chi2_array, min_chi2, h_values, omega_values, delta_chi2):
     mask = (chi2_array <= min_chi2 + delta_chi2)
 
@@ -106,7 +104,7 @@ def fit_2_param(z, d, d_err, H_array, omega_array):
 
     #Model fit to data
     fig2, ax2 = plt.subplots() 
-    redshift_array = np.linspace(0, 0.1, 200)
+    redshift_array = np.linspace(0, 1, 200)
     best_model = lambdaCDM_distance(redshift_array, H_best, omega_best)
     ax2.errorbar(redshift, d, yerr=d_err, fmt='ko')
     ax2.set_xlabel("Redshift")
@@ -120,7 +118,6 @@ def fit_2_param(z, d, d_err, H_array, omega_array):
     ax3.set_xlabel("Redshift")
     ax3.set_ylabel("Residual distance [Mpc]")
     plt.show()
-    return None
 
 
 def fit_models(z, d, d_err):
@@ -148,11 +145,11 @@ def fit_models(z, d, d_err):
 data = ascii.read('SNIafull.dat')
 redshift, d, d_err = import_data(data)
 
-#isolate redshifts <0.1
-low_redshift_mask = (redshift < 0.1)
-redshift = redshift[low_redshift_mask]
-d = d[low_redshift_mask]
-d_err = d_err[low_redshift_mask]
+# #isolate redshifts <0.1
+# low_redshift_mask = (redshift < 0.1)
+# redshift = redshift[low_redshift_mask]
+# d = d[low_redshift_mask]
+# d_err = d_err[low_redshift_mask]
 
 #calculate best fits for each model
 fit_models(redshift, d, d_err)
