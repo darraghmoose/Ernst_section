@@ -2,27 +2,6 @@ import numpy as np
 import matplotlib.pyplot as plt
 import astropy.io.ascii as ascii 
 from astropy.cosmology import FlatLambdaCDM 
-from scipy.optimize import curve_fit
-
-#global constants
-c = 299792.458 #Km/s
-
-def magnitude_to_distance(m, m_err):
-    M = -19.0
-    M_err = 0.4
-    d_mpc = 10 ** (((m - M)/5) + 1) * 1E-6
-    unc_d_mpc = np.log(10)/5 * d_mpc * np.sqrt(np.square(m_err) + M_err**2)
-    return d_mpc, unc_d_mpc
-
-def massless_distance(z, H):
-    return c*z/H * (1 + z/2)
-def mass_dom_distance(z, H):
-    return 2*c/H * (1 + z - np.sqrt(1+z))
-def lambdaCDM_distance(z, params):
-    H, Omega0 = params
-    cosmo = FlatLambdaCDM(H, Omega0)
-    d = cosmo.luminosity_distance(z)
-    return d.value
 
 def chi_square(data_point, uncertainty, fit):
     return np.sum(np.square((data_point - fit))/ np.square(uncertainty))
@@ -59,8 +38,8 @@ def mcmc(func,x,y,sig,pars0,stepsize,nstep=1e4):
             chain[i,:]=pars_new #accept jump & save parameters
             njump=njump+1
             chi2[i]=chi2_new
-    print('Jump fraction: %.3f' %(njump/nstep))
-    return chain
+    #print('Jump fraction: %.3f' %(njump/nstep))
+    return chain, njump/nstep
 
 def plot_hist_1_param(params_array, optimal_params_array):
     fig, ax = plt.subplots()
@@ -71,16 +50,25 @@ def plot_hist_1_param(params_array, optimal_params_array):
     ax.legend()  
     return fig, ax  
 
-def fit_1_param(model, x, y, y_err):
-    param_chain = mcmc(model, x, y, y_err, np.array([75]), np.array([15]), 10000)
-    optimal_params = np.zeros(3)
-    sorted_param = np.sort(param_chain, axis=None)
-    optimal_params[0] = np.median(sorted_param)
-    optimal_params[1]  = sorted_param[int(len(sorted_param)*0.16)]
-    optimal_params[2] = sorted_param[int(len(sorted_param)*0.84)]
+def fit_1_param(model, x, y, y_err, params_guess, params_steps, steps):
+    chains = []
+    jump_fracs = []
+    for i in range(5):
+        chain, jump_frac = mcmc(model, x, y, y_err, params_guess, params_steps, steps)
+        chains.append(chain[int(0.1*steps):])
+        jump_fracs.append(jump_frac)
 
+    chains = np.concatenate(chains)
+    print(f'Jump fraction: {np.mean(jump_fracs):.3f}')
+
+    optimal_params = np.zeros(3)
+    sorted_param = np.sort(chains, axis=None)
+    optimal_params[0] = np.median(sorted_param)
+    optimal_params[1]  = sorted_param[int(len(sorted_param)*0.84)]
+    optimal_params[2] = sorted_param[int(len(sorted_param)*0.16)]
+    
     #create hist of results
-    fig, ax = plot_hist_1_param(param_chain, optimal_params)
+    fig, ax = plot_hist_1_param(chains, optimal_params)
 
     return optimal_params, fig, ax
 
@@ -105,7 +93,17 @@ def plot_hist_2_param(params_array, optimal_params_array):
 
 def fit_2_param(model, x, y, y_err, params_guess, params_steps, steps):
     #perform mcmc with given model 
-    params_chain = mcmc(model, x, y, y_err, params_guess, params_steps, steps)[int(0.1*steps):] #last [] eliminates first 10% of values  
+    chains = [] 
+    jump_fracs = []
+    for i in range(5):
+        chain, jump_frac = mcmc(model, x, y, y_err, params_guess, params_steps, steps)
+        chains.append(chain[int(0.1*steps):])   #remove first 10%
+        jump_fracs.append(jump_frac)
+    params_chain = np.concatenate(chains, axis=0) 
+    print(f'Jump fraction: {np.mean(jump_fracs):.3f}')
+   
+    # params_chain = np.array(params_chain)
+
     #iterate through each parameter for best fit and uncertainties
     optimal_params = np.zeros((2, 3))
     for i, param in enumerate(params_chain.T):
@@ -120,32 +118,64 @@ def fit_2_param(model, x, y, y_err, params_guess, params_steps, steps):
 
     return optimal_params, fig, ax
     
+#global constants
+c = 299792.458 #Km/s
 
-    
-#import data
-data = ascii.read('SNIafull.dat')
-z = data['z']           #type:ignore
-m = data['mag']         #type:ignore
-m_err = data['e_mag']   #type:ignore
-d, d_err = magnitude_to_distance(m, m_err)
+def magnitude_to_distance(m, m_err):
+    M = -19.0
+    M_err = 0.4
+    d_mpc = 10 ** (((m - M)/5) + 1) * 1E-6
+    unc_d_mpc = np.log(10)/5 * d_mpc * np.sqrt(np.square(m_err) + M_err**2)
+    return d_mpc, unc_d_mpc
 
-#declare models
-models_1p = {   "Massless": massless_distance,
-                "Mass Dominated": mass_dom_distance}
-models_2p = {   "LambdaCDM": lambdaCDM_distance}
+def linear_distance(z, H):
+    return c*z/H
+def massless_distance(z, H):
+    return c*z/H * (1 + z/2)
+def mass_dom_distance(z, H):
+    return 2*c/H * (1 + z - np.sqrt(1+z))
+def lambdaCDM_distance(z, params):
+    H, Omega0 = params
+    cosmo = FlatLambdaCDM(H, Omega0)
+    d = cosmo.luminosity_distance(z)
+    return d.value
 
-for name, fit in models_1p.items():
-    best_params, fig, ax = fit_1_param(fit, z, d, d_err)
-    param_best, param_high, param_low = best_params
-    print(f'{name.capitalize()}\nH = {param_best:.2f} (+{(param_high-param_best):.2f} / -{(param_best-param_low):.2f})\n')
+def main():
+    #import data
+    data = ascii.read('SNIafull.dat')
+    z = data['z']           #type:ignore
+    m = data['mag']         #type:ignore
+    m_err = data['e_mag']   #type:ignore
+    d, d_err = magnitude_to_distance(m, m_err)
 
-for name, fit in models_2p.items():
-    best_params, fig, ax = fit_2_param(fit, z, d, d_err,np.array([75, 0.3]), np.array([12, 0.15]), 10000)
-    #unpack parameters
-    param1_best, param1_high, param1_low = best_params[0]
-    param2_best, param2_low, param2_low = best_params[1]
-    print(f'Model: {name}')
-    print(f'H = {param1_best:.2f} (+{(param1_high-param1_best):.2f} / -{(param1_best - param1_low):.2f})')
-    print(f'Omega_0 = {param2_best:.2f} (+{(param2_low - param2_best):.2f} / -{(param2_best - param2_low):.2f})')
+    #declare models
+    models_1p = {   "Linear": linear_distance,
+                    "Massless": massless_distance,
+                    "Mass Dominated": mass_dom_distance}
+    models_2p = {   "LambdaCDM": lambdaCDM_distance}
 
-plt.show()
+    for name, fit in models_1p.items():
+        best_params, fig, ax = fit_1_param(fit, z, d, d_err, np.array([75]), np.array([12]), 1000)
+        #unpack parameters
+        param_best, param_high, param_low = best_params
+        #display results
+        print(f'{name.capitalize()}\nH = {param_best:.2f} (+{(param_high-param_best):.2f} / -{(param_best-param_low):.2f})\n')
+        #save figure
+        fig.savefig(f'images/{name}_fitting.pdf')
+
+    for name, fit in models_2p.items():
+        best_params, fig, ax = fit_2_param(fit, z, d, d_err,np.array([75, 0.3]), np.array([12, 0.15]), 1000)
+        #unpack parameters
+        param1_best, param1_high, param1_low = best_params[0]
+        param2_best, param2_high, param2_low = best_params[1]
+        #display resutls
+        print(f'Model: {name}')
+        print(f'H = {param1_best:.2f} (+{(param1_high-param1_best):.2f} / -{(param1_best - param1_low):.2f})')
+        print(f'Omega_0 = {param2_best:.2f} (+{(param2_high - param2_best):.2f} / -{(param2_best - param2_low):.2f})')
+        #save figure
+        fig.savefig(f"images/{name}_fitting.pdf")
+
+    plt.show()
+
+if __name__ == "__main__":
+    main()

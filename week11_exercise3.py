@@ -1,28 +1,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 import astropy.io.ascii as ascii 
-from astropy.cosmology import FlatLambdaCDM 
-from scipy.optimize import curve_fit
-
-#global constants
-c = 299792.458 #Km/s
-
-def magnitude_to_distance(m, m_err):
-    M = -19.0
-    M_err = 0.4
-    d_mpc = 10 ** (((m - M)/5) + 1) * 1E-6
-    unc_d_mpc = np.log(10)/5 * d_mpc * np.sqrt(np.square(m_err) + M_err**2)
-    return d_mpc, unc_d_mpc
-
-def massless_distance(z, H):
-    return c*z/H * (1 + z/2)
-def mass_dom_distance(z, H):
-    return 2*c/H * (1 + z - np.sqrt(1+z))
-def lambdaCDM_distance(z, params):
-    H, Omega0 = params
-    cosmo = FlatLambdaCDM(H, Omega0)
-    d = cosmo.luminosity_distance(z)
-    return d.value
+from astropy.cosmology import FlatLambdaCDM
 
 def chi_square(data_point, uncertainty, fit):
     return np.sum(np.square((data_point - fit))/ np.square(uncertainty))
@@ -106,7 +85,6 @@ def fit_2_param(model, name, z, d, d_err):
     print(f'H = {H_median:.2f} (+{(H_high-H_median):.2f} / -{(H_median-H_low):.2f})')
     print(f'Omega_0 = {omega_median:.2f} (+{(omega_high-omega_median):.2f} / -{(omega_median-omega_low):.2f})')
     
-    
     #create histograms for each parameter
     fig, ax = plt.subplots(2, 2)
     ax[0,0].hist(sorted_H_array, density=True) 
@@ -114,22 +92,38 @@ def fit_2_param(model, name, z, d, d_err):
     ax[0,0].axvline(H_low, color='black', linestyle='dashed', label='16%')
     ax[0,0].axvline(H_high, color='black', linestyle='dashed', label='84%')
     
-    
     ax[1,1].hist(sorted_omega_array, density=True)
     ax[1,1].axvline(omega_median, color='black', linestyle='solid', label='Median')
     ax[1,1].axvline(omega_low, color='black', linestyle='dashed', label='16%')
     ax[1,1].axvline(omega_high, color='black', linestyle='dashed', label='84%')
     
-
     #create 2d histogram
     ax[1,0].hist2d(H_array, omega_array, bins=[50,30])
-
 
     #leave top right empty | not working 
     #fig.delaxes(ax[0,1])
     plt.show()
     
+#model specific constants
+c = 299792.458 #Km/s
 
+#model specific functions
+def magnitude_to_distance(m, m_err):
+    M = -19.0
+    M_err = 0.4
+    d_mpc = 10 ** (((m - M)/5) + 1) * 1E-6
+    unc_d_mpc = np.log(10)/5 * d_mpc * np.sqrt(np.square(m_err) + M_err**2)
+    return d_mpc, unc_d_mpc
+
+def massless_distance(z, H):
+    return c*z/H * (1 + z/2)
+def mass_dom_distance(z, H):
+    return 2*c/H * (1 + z - np.sqrt(1+z))
+def lambdaCDM_distance(z, params):
+    H, Omega0 = params
+    cosmo = FlatLambdaCDM(H, Omega0)
+    d = cosmo.luminosity_distance(z)
+    return d.value
     
 #import data
 data = ascii.read('SNIafull.dat')

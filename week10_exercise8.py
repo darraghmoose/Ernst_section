@@ -82,7 +82,7 @@ def fit_1_param(model, z, d, d_err, H_array):
 
     return chi2_array, chi2_array[min_chi_index], H_array[min_chi_index], np.min(inside), np.max(inside)
 
-def fit_2_param(z, d, d_err, H_array, omega_array):
+def fit_2_param(z, d, d_err, H_array, omega_array): 
     #generate chi2 array
     chi2_array = gen_chi2_array(z, H_array, omega_array, d, d_err)
 
@@ -113,8 +113,8 @@ def fit_models(z, d, d_err):
         print(f'{name} \nH:\t\t{H_best:.2f} (+{H_high-H_best:.2f} / -{H_best-H_low:.2f})')
         print(f'Min Chi2: \t{min_chi2:.2f} \nReduced Chi2: \t{min_chi2/nu:.2f}\n')
 
-        #sccale uncertinaties so num chi2=1
-        new_d_err = d_err*np.sqrt(min_chi2/nu) 
+        #scale uncertinaties so num chi2=1
+        new_d_err = d_err*np.sqrt(min_chi2/nu)
         chi2_norm, min_chi2_norm, H_best_norm, H_low_norm, H_high_norm = fit_1_param(fit, z, d, new_d_err, H_array)
         #display results for new normalised array
         print(f'{name} - Normalised \nH:\t\t{H_best_norm:.2f} (+{H_high_norm-H_best_norm:.2f} / -{H_best_norm-H_low_norm:.2f})')
