@@ -27,15 +27,6 @@ def lambdaCDM_distance(z, params):
 def chi_square(data_point, uncertainty, fit):
     return np.sum(np.square((data_point - fit))/ np.square(uncertainty))
 
-def gen_chi2_array(z, h_values, omega_values, data, data_err):  #could rewrite to take in model and arbitrary parameters, not just h and omega?
-    chi2 = np.zeros((len(h_values),len(omega_values))) #initialised array to store data
-
-    for H_value in range(len(h_values)):    #iterate over rows
-        for omega_value in range(len(omega_values)):    #iterate over columns
-            model_d = lambdaCDM_distance(z, (h_values[H_value], omega_values[omega_value])) #d given by lambdaCDM model
-            chi2[H_value][omega_value] = chi_square(data, data_err, model_d)    #calculate & save chi2 value compared to actual values
-    return chi2
-
 def mcmc(func,x,y,sig,pars0,stepsize,nstep=1e4):
     nstep=int(nstep)
     npars=pars0.shape[0] #=2 for lambdaCDM
@@ -48,7 +39,11 @@ def mcmc(func,x,y,sig,pars0,stepsize,nstep=1e4):
     njump=0
     for i in range(1,nstep):
         pars_new=np.random.normal(chain[i-1,:],stepsize) #draw random number from normal dist.(mean=param, sigma=stepsize) for each param
-        mdl=func(x,pars_new)    #calculate model with new params
+        if len(pars_new)==2 and (pars_new[1] <= 0 or pars_new[1] >=1 or pars_new[0]<=0):   #added check so omega cannot be below 0
+            chain[i,:] = chain[i-1,:]    #repeat previous point if omega is outside 0-1 or H<0
+            chi2[i] = chi2[i-1]
+            continue
+        mdl=func(x,pars_new)   #calculate model with new params
         chi2_new=np.sum( (y-mdl)**2/sig**2) #calculate chi2 for new params
         if (chi2_new > chi2[i-1]):  #if new chi2 is greater than old
             p0=np.exp(-(chi2_new-chi2[i-1])/2.)
@@ -90,40 +85,40 @@ def fit_1_param(model, name, z, d, d_err):
     plt.ylim(0, 0.25)
 
 def fit_2_param(model, name, z, d, d_err):
-    chain_array = mcmc(model, z, d, d_err, np.array([75, 0.3]), np.array([15, 0.005]), 10000)
+    chain_array = mcmc(model, z, d, d_err, np.array([75, 0.3]), np.array([15, 0.01]), 50000)
     #break array into omega and H parts
     H_array = chain_array[:,0]
     omega_array = chain_array[:,1]
 
     #sort each array and find median & uncertainty
-    H_array = np.sort(H_array, axis=None)
-    H_median = np.median(H_array)
-    H_low = H_array[int(len(chain_array)*0.16)]
-    H_high = H_array[int(len(chain_array)*0.84)]
+    sorted_H_array = np.sort(H_array, axis=None)
+    H_median = np.median(sorted_H_array)
+    H_low = sorted_H_array[int(len(chain_array)*0.16)]
+    H_high = sorted_H_array[int(len(chain_array)*0.84)]
     
-    omega_array = np.sort(omega_array, axis=None)
-    omega_median = np.median(omega_array)
-    omega_low = omega_array[int(len(chain_array)*0.84)]
-    omega_high = omega_array[int(len(chain_array)*0.16)]
+    sorted_omega_array = np.sort(omega_array, axis=None)
+    omega_median = np.median(sorted_omega_array)
+    omega_low = sorted_omega_array[int(len(chain_array)*0.16)]
+    omega_high = sorted_omega_array[int(len(chain_array)*0.84)]
 
     #display values and uncertainties
-    print(name.capitalize())
+    print(name)
     print(f'H = {H_median:.2f} (+{(H_high-H_median):.2f} / -{(H_median-H_low):.2f})')
     print(f'Omega_0 = {omega_median:.2f} (+{(omega_high-omega_median):.2f} / -{(omega_median-omega_low):.2f})')
     
     
     #create histograms for each parameter
     fig, ax = plt.subplots(2, 2)
-    ax[0,0].hist(H_array, density=True) 
-    ax[0,0].vlines(H_median, ymin=0, ymax=0.2, color='black', linestyles='solid', label='Median')
-    ax[0,0].vlines(H_low, ymin=0, ymax=0.2, color='black', linestyles='dashed', label='16%')
-    ax[0,0].vlines(H_high, ymin=0, ymax=0.2, color='black', linestyles='dashed', label='84%')
+    ax[0,0].hist(sorted_H_array, density=True) 
+    ax[0,0].axvline(H_median,color='black', linestyle='solid', label='Median')
+    ax[0,0].axvline(H_low, color='black', linestyle='dashed', label='16%')
+    ax[0,0].axvline(H_high, color='black', linestyle='dashed', label='84%')
     
     
-    ax[1,1].hist(omega_array, density=True)
-    ax[1,1].vlines(omega_median, ymin=0, ymax=1, color='black', linestyles='solid', label='Median')
-    ax[1,1].vlines(omega_low, ymin=0, ymax=1, color='black', linestyles='dashed', label='16%')
-    ax[1,1].vlines(omega_high, ymin=0, ymax=1, color='black', linestyles='dashed', label='84%')
+    ax[1,1].hist(sorted_omega_array, density=True)
+    ax[1,1].axvline(omega_median, color='black', linestyle='solid', label='Median')
+    ax[1,1].axvline(omega_low, color='black', linestyle='dashed', label='16%')
+    ax[1,1].axvline(omega_high, color='black', linestyle='dashed', label='84%')
     
 
     #create 2d histogram
@@ -153,8 +148,8 @@ models_2p = {
     "LambdaCDM": lambdaCDM_distance
 }
 
-# for name, fit in models_1p.items():
-#     fit_1_param(fit, name, z, d, d_err)
+for name, fit in models_1p.items():
+    fit_1_param(fit, name, z, d, d_err)
 
 for name, fit in models_2p.items():
     fit_2_param(fit, name, z, d, d_err)
